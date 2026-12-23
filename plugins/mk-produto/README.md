@@ -26,6 +26,7 @@ A lista vive em `camada/templates.json` (contrato `motor/schema/templates.schema
 | Mapa de Processo | Canvas com o desenho de um processo | nenhuma (nasce pelo esboço) | `esboco` | nenhuma | em esboço |
 | Linha do Tempo de Fases | Trilha de fases em barras com o bloco "Depois" à direita | nenhuma (SVG pela `esboco`) | `linha-do-tempo` | transversal | em esboço |
 | `oraculo-mudanca` | Conduz uma mudança de layout ou de schema no mK Oráculo em loop: devolve o plano, executa com o subagente `oraculo-executor`, testa com o `oraculo-testador`, repete até passar e abre a PR. Não edita conteúdo, que é pelo admin | Um pedido em linguagem natural, dentro de um clone do `mk-oraculo` ("inclui um campo na landing do produto") |
+| `handoff-de-telas` | Leva um fluxo de telas ao desenvolvimento: confere o pacote, monta jornada, spec e telas anotadas no Figma, cria o projeto no Linear e as issues pela `projeto-issues`, atualiza o handoff, gera o zip e escreve a mensagem para quem vai receber. Não desenha tela nova e não envia a mensagem | A pasta das telas em HTML e o código do fluxo ("faz o handoff do F99") |
 | Framing | Documento de framing do projeto | nenhuma | nenhuma | 4 | a construir |
 | PRD da Entrega | Documento de requisitos de uma entrega | nenhuma | nenhuma | 5 | a construir |
 
@@ -119,6 +120,33 @@ Limites, por desenho:
 - Migration destrutiva (apagar, renomear, mudar tipo, tornar obrigatório) reprova e vai para o David.
 - Sem banco local, a tela não é conferida na máquina de quem roda, e o relato diz isso.
 
+## Handoff de telas (`handoff-de-telas`)
+
+Para levar um fluxo de telas pronto ao time de desenvolvimento como um pacote só. Precisa do conector Figma, com edição no arquivo, e do Linear da mK (`mk-linear` ou conector). Sem um deles, a skill faz o resto e diz o que ficou de fora.
+
+Uso: abra o Claude Code na pasta do fluxo e peça "faz o handoff do F99". Também dá para pedir uma parte: "gera o zip do handoff", "escreve a mensagem do handoff".
+
+| Peça | Onde | O que faz |
+|---|---|---|
+| Skill | `skills/handoff-de-telas/SKILL.md` | Conduz os passos: conferir, Figma, Linear, entrega, mensagem e relato |
+| Pacote | `skills/handoff-de-telas/referencias/pacote.md` | O que a pasta do fluxo precisa ter e o formato do `HANDOFF-fluxo.md` |
+| Figma | `skills/handoff-de-telas/referencias/figma.md` | Estrutura da seção, medidas, anotações, problemas conhecidos da importação e conferência |
+| Conferência e zip | `scripts/handoff-telas.mjs` | `conferir`: arquivos, tabela de telas, caminhos quebrados, credencial, e-mail e fotos. `zip`: o pacote com pasta interna |
+
+O script só usa Node (22.2 ou mais novo):
+
+```bash
+node scripts/handoff-telas.mjs conferir <pasta do fluxo>
+node scripts/handoff-telas.mjs zip <pasta do fluxo> <saida.zip>
+```
+
+Limites, por desenho:
+
+- Pede um ok próprio antes de criar o projeto, criar as issues, marcar Ready for dev e subir ao repositório.
+- Mexe só na seção do próprio fluxo no Figma.
+- A mensagem é entregue pronta e nunca enviada.
+- Sem aprovação confirmada, o design aparece como "aguardando aprovação" no Figma e no Linear.
+
 ## Estrutura
 
 | Pasta | O que é |
@@ -129,6 +157,7 @@ Limites, por desenho:
 | `agents/` | `oraculo-executor` e `oraculo-testador`, os subagentes da skill `oraculo-mudanca` |
 | `scripts/sincronizar-motor.sh` | Atualiza `motor/` a partir de um clone do vanta-plugins |
 | `scripts/oraculo-conferir.mjs` | Conferência de preparo e de mudança da skill `oraculo-mudanca` |
+| `scripts/handoff-telas.mjs` | Conferência do pacote e zip da skill `handoff-de-telas` |
 
 ## De onde vem o motor
 
@@ -172,6 +201,7 @@ Flávio é o dono do módulo de produto na mK, incluindo o template de PRD e a p
 
 ## Histórico
 
+- **0.7.0:** skill `handoff-de-telas`, com as referências do pacote e da montagem no Figma e o script `handoff-telas.mjs`.
 - **0.6.0:** skill `oraculo-mudanca`, com guia de conteúdo, layout e schema do mK Oráculo, subagentes `oraculo-executor` e `oraculo-testador` e o script `oraculo-conferir.mjs`.
 - **0.4.1:** motor em `c220221` (vanta-produto 0.4.1): sem o `gws`, o Doc da Ficha é criado pelo conector Google Drive do claude.ai (`--via conector`, depois `--registrar`); atualizar o conteúdo continua pedindo o `gws`. Os validadores deixam de sair calados quando o caminho do plugin passa por symlink.
 - **0.4.0:** skill `projeto-issues` (issues no Linear mK a partir do plano aprovado) e bloco `gestor` na camada (Product, Backlog, escada 1-2-3-5-8, teto 5, conector do claude.ai como alternativo com o workspace confirmado). Passo a passo de instalação para o time. Motor em `1b721a1` (vanta-produto 0.4.0): `plano-no-linear`, contrato de onze campos, versão do documento, fontes do levantamento escolhidas por sessão, lacunas por comentário no canvas.
