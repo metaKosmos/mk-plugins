@@ -16,7 +16,12 @@ if (!existsSync(pasta) || !statSync(pasta).isDirectory()) { console.error(`pasta
 
 const PULA_PASTA = new Set(['.git', 'node_modules']);
 const PULA_ARQUIVO = /^(\.DS_Store|Thumbs\.db)$/i;
-const SENSIVEL = /^(\.env(\..*)?|.*\.(pem|key|p12)|credentials.*\.json)$/i;
+// Credencial: pelo nome, pelo conteúdo, e todo arquivo ou pasta oculto fora dos três do git.
+const SENSIVEL = /^(.*\.(env|pem|key|p12|pfx|jks|keystore|ppk)|id_(rsa|dsa|ecdsa|ed25519)|credentials?([._-].*)?|credentials?.*\.json|(service[_-]?account|client[_-]?secret).*\.json)$/i;
+const OCULTO_LIVRE = /^\.git(ignore|keep|attributes)$/;
+const CONTEUDO_SENSIVEL = /-----BEGIN [A-Z ]*PRIVATE KEY-----|"(private_key|client_secret)"\s*:\s*"|\bGOCSPX-[\w-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b(ghp|gho|ghs)_[A-Za-z0-9]{36}\b|\bgithub_pat_\w{40,}|\bxox[abprs]-[\w-]{20,}|\bsk-(ant|proj)-[\w-]{20,}/;
+const ehSensivel = (f) => rel(f).split('/').some((x) => x.startsWith('.') && !OCULTO_LIVRE.test(x))
+  || SENSIVEL.test(basename(f)) || CONTEUDO_SENSIVEL.test(readFileSync(f, 'latin1'));
 function listar(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     if (e.isDirectory()) return PULA_PASTA.has(e.name) ? [] : listar(join(dir, e.name));
@@ -25,7 +30,7 @@ function listar(dir) {
 }
 const arquivos = listar(pasta).sort();
 const rel = (f) => relative(pasta, f).split(sep).join('/');
-const sensiveis = arquivos.filter((f) => SENSIVEL.test(basename(f))).map(rel);
+const sensiveis = arquivos.filter(ehSensivel).map(rel);
 
 if (cmd === 'conferir') conferir(); else zipar();
 
@@ -34,7 +39,7 @@ function conferir() {
   const nomes = new Set(arquivos.map(rel));
   for (const f of ['index.html', 'HANDOFF-fluxo.md', 'README.md']) if (!nomes.has(f)) erros.push(`falta ${f}`);
   if (!nomes.has('jornada.html')) avisos.push('falta jornada.html (dispensável só em fluxo de poucas telas)');
-  for (const f of sensiveis) erros.push(`${f}: parece credencial, tire da pasta`);
+  for (const f of sensiveis) erros.push(`${f}: parece credencial ou arquivo oculto, tire da pasta`);
 
   const telas = [];
   if (nomes.has('HANDOFF-fluxo.md')) {
@@ -102,7 +107,7 @@ function conferir() {
 function zipar() {
   const destino = resolve(saida);
   if (destino.startsWith(pasta + sep)) { console.error('o zip não pode ficar dentro da própria pasta'); process.exit(2); }
-  if (sensiveis.length) { console.error(`parece credencial, tire da pasta: ${sensiveis.join(', ')}`); process.exit(1); }
+  if (sensiveis.length) { console.error(`parece credencial ou arquivo oculto, tire da pasta: ${sensiveis.join(', ')}`); process.exit(1); }
   if (!arquivos.length) { console.error('pasta vazia'); process.exit(1); }
   const raiz = basename(destino).replace(/\.zip$/i, '');
   const partes = [], central = [];
